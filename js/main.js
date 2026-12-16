@@ -252,11 +252,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // FAQ Accordion
   document.querySelectorAll('.faq-question').forEach(button => {
+    button.setAttribute('aria-expanded', 'false');
     button.addEventListener('click', () => {
       const faqItem = button.parentElement;
-      faqItem.classList.toggle('active');
+      const open = faqItem.classList.toggle('active');
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
       document.querySelectorAll('.faq-item').forEach(item => {
-        if (item !== faqItem) item.classList.remove('active');
+        if (item !== faqItem && item.classList.contains('active')) {
+          item.classList.remove('active');
+          const q = item.querySelector('.faq-question');
+          if (q) q.setAttribute('aria-expanded', 'false');
+        }
       });
     });
   });
@@ -332,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', () => {
     const winScroll = document.documentElement.scrollTop;
     const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-    if (progressBar) progressBar.style.width = (winScroll / height) * 100 + "%";
+    if (progressBar) progressBar.style.width = height > 0 ? ((winScroll / height) * 100).toFixed(2) + "%" : "0%";
     if (backToTop) backToTop.style.display = window.scrollY > 500 ? 'flex' : 'none';
     const statsSection = document.querySelector('.stats-section');
     if (statsSection && statsSection.getBoundingClientRect().top < window.innerHeight / 1.3 && !started) {
@@ -374,11 +380,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalBody = document.getElementById('modalBody');
   const closeBtn = document.querySelector('.close-modal');
   if (modal && closeBtn) {
-    const openModal = async (page, title) => {
+    let lastFocused = null;
+    const closeModal = () => {
+      modal.classList.remove('active');
+      document.body.style.overflow = '';
+      if (lastFocused && lastFocused.focus) lastFocused.focus();
+      lastFocused = null;
+    };
+    const openModal = async (page, title, trigger) => {
+      lastFocused = trigger || document.activeElement;
       modalTitle.textContent = title;
       modalBody.innerHTML = '<div class="modal-loading">Loading...</div>';
       modal.classList.add('active');
       document.body.style.overflow = 'hidden';
+      closeBtn.focus();
       try {
         const response = await fetch(page);
         const html = await response.text();
@@ -397,11 +412,14 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('a[href="privacy-policy.html"], a[href="hide-terms-conditions.html"]').forEach(link => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
-        openModal(link.getAttribute('href'), link.textContent);
+        openModal(link.getAttribute('href'), link.textContent, link);
       });
     });
-    closeBtn.addEventListener('click', () => { modal.classList.remove('active'); document.body.style.overflow = ''; });
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeBtn.click(); });
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('active')) closeModal();
+    });
   }
 
   window.checkServerStatus = function() {
@@ -430,8 +448,18 @@ document.addEventListener('DOMContentLoaded', () => {
       subjectField.value = 'Hide Support Form' + (reasonVal ? ' [' + reasonVal + ']' : '') + (idVal ? ' + ' + idVal : '') + ' + #' + ticketId;
       const data = new FormData(contactForm);
       fetch(contactForm.action, { method: 'POST', body: data, mode: 'no-cors' })
-        .then(() => { contactForm.style.display = 'none'; successDiv.style.display = ''; })
-        .catch(() => { contactForm.style.display = 'none'; successDiv.style.display = ''; });
+        .then(() => {
+          contactForm.style.display = 'none';
+          successDiv.style.display = '';
+        })
+        .catch(() => {
+          // Show a real error instead of pretending the message was sent.
+          const errDiv = document.getElementById('contactError');
+          if (errDiv) {
+            errDiv.style.display = '';
+            setTimeout(() => { errDiv.style.display = 'none'; }, 5000);
+          }
+        });
     });
   }
   window.resetContactForm = function() {
@@ -511,15 +539,6 @@ document.addEventListener('DOMContentLoaded', () => {
         // Give the embed a tick to mount before opening it.
         setTimeout(openWikiPanel, 100);
       });
-    });
-  }
-
-  // Warm up the widget when the browser is idle so it never blocks first paint.
-  if ('requestIdleCallback' in window) {
-    requestIdleCallback(function() { loadGitBook(); }, { timeout: 5000 });
-  } else {
-    window.addEventListener('load', function() {
-      setTimeout(function() { loadGitBook(); }, 2000);
     });
   }
 

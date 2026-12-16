@@ -350,6 +350,14 @@ window.translations = {
     en: "Send Another Message",
     ru: "Отправить ещё письмо"
   },
+  contact_error_title: {
+    en: "Something went wrong",
+    ru: "Что-то пошло не так"
+  },
+  contact_error_text: {
+    en: "We couldn't send your message. Please check your connection and try again.",
+    ru: "Не удалось отправить сообщение. Проверьте подключение и попробуйте ещё раз."
+  },
 
   // Wiki / GitBook
   wiki_title: {
@@ -511,7 +519,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     langBtns.forEach(btn => {
-      btn.classList.toggle('active', btn.textContent.toLowerCase() === lang);
+      const active = btn.textContent.toLowerCase() === lang;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
     localStorage.setItem('lang', lang);
   };
